@@ -13,5 +13,9 @@
   },
   // Tutto passa dal Worker (redirect a www, modulo); gli asset si servono con il nome esatto, .html compreso.
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "dariopagnoni.it", "custom_domain": true },
+    { "pattern": "www.dariopagnoni.it", "custom_domain": true }
+  ]
 }
