@@ -652,6 +652,10 @@
         display: none;
       }
 
+      .cf-turnstile {
+        min-height: 65px;
+      }
+
       /* ── Footer ── */
       .footer {
         padding: 32px 0 48px;
@@ -1043,6 +1047,8 @@
                   <a href="/cookie-policy.html">Cookie Policy</a>.
                 </p>
 
+                <div class="cf-turnstile" data-sitekey="0x4AAAAAAGuHpsY7LYxklNcQ" data-action="contatto" data-language="it" data-size="flexible"></div>
+
                 <button class="btn btn-primary" type="submit">Invia messaggio</button>
               </form>
             </div>
@@ -1072,11 +1078,46 @@
       const formError = new URLSearchParams(location.search).get('errore');
       if (formError) {
         const box = document.getElementById('form-error');
-        box.textContent = formError === 'campi'
-          ? 'Controlla nome, email e messaggio: servono tutti e tre.'
-          : 'Il messaggio non è partito. Riprova tra poco o scrivimi su LinkedIn.';
+        const messages = {
+          campi: 'Controlla nome, email e messaggio: servono tutti e tre.',
+          verifica: 'La verifica anti-spam non è riuscita. Ricarica la pagina e riprova.',
+          troppi: 'Sono arrivati troppi invii ravvicinati. Riprova tra qualche minuto.',
+        };
+        box.textContent = messages[formError] ?? 'Il messaggio non è partito. Riprova tra poco o scrivimi su LinkedIn.';
         box.hidden = false;
       }
+
+      // Cloudflare Turnstile (anti-spam del modulo): si carica quando il modulo si avvicina allo schermo.
+      const contactForm = document.querySelector('.contact-form');
+      let turnstileLoaded = false;
+      function loadTurnstile() {
+        if (turnstileLoaded) return;
+        turnstileLoaded = true;
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver((entries, observer) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            loadTurnstile();
+            observer.disconnect();
+          }
+        }, { rootMargin: '600px 0px' }).observe(contactForm);
+      } else {
+        loadTurnstile();
+      }
+      contactForm.addEventListener('focusin', loadTurnstile);
+      contactForm.addEventListener('submit', (event) => {
+        const token = contactForm.querySelector('[name="cf-turnstile-response"]');
+        if (token && token.value) return;
+        event.preventDefault();
+        loadTurnstile();
+        const box = document.getElementById('form-error');
+        box.textContent = 'Un attimo: la verifica anti-spam è in corso. Riprova tra qualche secondo.';
+        box.hidden = false;
+      });
 
       // Year
       const today = new Date();

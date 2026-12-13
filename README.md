@@ -21,7 +21,7 @@ Le pagine stanno in `public/`, servite con il nome esatto (`html_handling: "none
 - Micro-animazioni di scroll (IntersectionObserver)
 - Google Tag Manager (GTM-MDT32R8S) con Google Consent Mode V2 Advanced
 - CMP statica con categorie Necessari, Statistiche e Marketing
-- Modulo di contatto inviato via email con Resend dal Worker (`src/worker.ts`)
+- Modulo di contatto inviato via email con Resend dal Worker (`src/worker.ts`), protetto da Cloudflare Turnstile e da un limite di invii per IP
 - SEO: meta tags, OpenGraph, Twitter Cards, JSON-LD structured data
 - Responsive, accessibile, nessuna dipendenza nel browser
 
@@ -42,9 +42,13 @@ Quando si aggiungono nuovi tag in GTM, verificare che siano coerenti con le cate
 `POST /grazie.html` arriva al Worker, che:
 
 - accetta solo richieste dalla stessa origine;
+- limita gli invii a 3 al minuto per indirizzo IP (binding `CONTACT_LIMITER`, Workers Rate Limiting), poi rimanda a `/?errore=troppi#contatti`;
 - tratta il campo nascosto `bot-field` come trappola: se è compilato risponde come a un invio riuscito, senza spedire;
 - valida `nome` (fino a 200 caratteri), `email` e `messaggio` (fino a 5000);
+- verifica con Cloudflare Turnstile il token `cf-turnstile-response` (siteverify, con l'IP del visitatore); se manca o non passa rimanda a `/?errore=verifica#contatti`;
 - invia con Resend a `CONTACT_TO`, mittente `CONTACT_FROM`, `reply_to` sull'indirizzo del visitatore;
 - risponde 303 su `/grazie.html`, oppure su `/?errore=campi#contatti` o `/?errore=invio#contatti`, dove la pagina mostra il messaggio.
+
+Turnstile: widget «dariopagnoni.it modulo contatti» (modalità Managed) sull'account «DP | Dario Pagnoni». La site key pubblica sta in `public/index.html` (`data-sitekey`); lo script del widget si carica quando il modulo si avvicina allo schermo. La chiave segreta è il segreto `TURNSTILE_SECRET_KEY` del Worker: senza, il modulo non invia nulla. In locale si usano le chiavi di prova di Cloudflare in `.dev.vars`.
 
 Destinatario e mittente sono variabili in `wrangler.jsonc`. Il segreto `RESEND_API_KEY` (chiave «sending access» sul dominio dariopagnoni.it) si imposta dal pannello: Worker → Settings → Variables and Secrets. Senza chiave il modulo risponde con l'errore di invio.
